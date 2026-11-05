@@ -3,7 +3,7 @@ const userId=appShell?.dataset.userId||'guest';
 const accountName=appShell?.dataset.userName||'My wardrobe';
 const accountEmail=appShell?.dataset.userEmail||'';
 const STORAGE_KEY=`otg-wardrobe-v1:${userId}`;
-const palettes={blue:{base:'#d9e1e2',cloth:'#355263',accent:'#879e9f'},white:{base:'#eeece4',cloth:'#f2eee3',accent:'#c9c1b3'},denim:{base:'#e7e9e3',cloth:'#557384',accent:'#9ba9a4'},olive:{base:'#e9e9df',cloth:'#71775a',accent:'#b1aa8d'},cream:{base:'#eeece4',cloth:'#d8cfb7',accent:'#f3efe4'},black:{base:'#e9e7e1',cloth:'#343736',accent:'#888d87'},brown:{base:'#eee8dd',cloth:'#805e46',accent:'#b99571'},rose:{base:'#f0e7e2',cloth:'#b67670',accent:'#d5a5a0'},gray:{base:'#e9e9e7',cloth:'#868a88',accent:'#bfc0bb'}};
+const palettes={blue:{base:'#d9e1e2',cloth:'#355263',accent:'#879e9f'},white:{base:'#eeece4',cloth:'#f2eee3',accent:'#c9c1b3'},denim:{base:'#e7e9e3',cloth:'#557384',accent:'#9ba9a4'},olive:{base:'#e9e9df',cloth:'#71775a',accent:'#b1aa8d'},cream:{base:'#eeece4',cloth:'#d8cfb7',accent:'#f3efe4'},black:{base:'#e9e7e1',cloth:'#343736',accent:'#888d87'},brown:{base:'#eee8dd',cloth:'#805e46',accent:'#b99571'},rose:{base:'#f0e7e2',cloth:'#b67670',accent:'#d5a5a0'},gray:{base:'#e9e9e7',cloth:'#868a88',accent:'#bfc0bb'},yellow:{base:'#f1ecd9',cloth:'#c7a538',accent:'#e8cc70'},purple:{base:'#e9e3ed',cloth:'#755c83',accent:'#b8a2c5'},pink:{base:'#f1e5e7',cloth:'#c77f91',accent:'#dfaeb9'}};
 const starterItems=[
  {id:'i1',name:'Linen button-down',category:'Tops',color:'White',season:'Spring',occasion:'Work',formality:'Smart casual',notes:'Easy, breathable, and goes with almost everything.',palette:'white',shape:'shirt'},
  {id:'i2',name:'Straight-leg denim',category:'Bottoms',color:'Blue',season:'All seasons',occasion:'Casual',formality:'Casual',notes:'Favorite everyday pair.',palette:'denim',shape:'pants'},
@@ -21,7 +21,7 @@ const starterOutfits=[
 ];
 function futureDate(n){let d=new Date();d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}
 function initialState(){try{let s=JSON.parse(localStorage.getItem(STORAGE_KEY));if(s&&Array.isArray(s.items)&&Array.isArray(s.outfits))return {...s,name:accountName||s.name}}catch(e){}return {items:[],outfits:[],name:accountName||'My wardrobe'}}
-let state=initialState(),currentPage='today',itemQuery='',itemCategory='All categories',itemSeason='All seasons',itemView='grid',outfitQuery='',outfitOccasion='All occasions',editingItem=null,editingOutfit=null,selectedItemIds=[],uploadData='';
+let state=initialState(),currentPage='today',itemQuery='',itemCategory='All categories',itemSeason='All seasons',itemView='grid',outfitQuery='',outfitOccasion='All occasions',editingItem=null,editingOutfit=null,selectedItemIds=[],uploadData='',cameraStream=null;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(state));updateCounts()}
 function updateCounts(){$('#wardrobe-count').textContent=state.items.length;$('#outfit-count').textContent=state.outfits.length;$('#profile-name').textContent=state.name||'My wardrobe';$('#avatar').textContent=(state.name||'A').split(' ').map(x=>x[0]).join('').slice(0,2);$('.small-avatar').textContent=(state.name||'A').split(' ').map(x=>x[0]).join('').slice(0,2)}
@@ -44,9 +44,137 @@ $('#page-plan').innerHTML=`<div class="page-heading"><div class="heading-copy"><
 function navigate(page){if(!['today','wardrobe','outfits','plan'].includes(page))page='today';currentPage=page;$$('.nav-link').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$$('.page').forEach(p=>p.classList.toggle('active-page',p.id===`page-${page}`));$('#current-section').textContent={today:'Today',wardrobe:'My Wardrobe',outfits:'Outfits',plan:'Plan'}[page];$('#sidebar').classList.remove('open');$('.mobile-overlay')?.classList.remove('show');window.location.hash=page;window.scrollTo({top:0,behavior:'smooth'})}
 function toast(msg){let el=$('#toast');el.textContent=msg;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),2600)}
 function openModal(title,subtitle,content,wide=false){let root=$('#modal-root');root.innerHTML=`<div class="modal${wide?' wide':''}" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header class="modal-header"><div><h2 id="modal-title">${title}</h2>${subtitle?`<p>${subtitle}</p>`:''}</div><button class="close-button" data-close aria-label="Close">×</button></header><div class="modal-content">${content}</div></div>`;root.classList.add('open');root.addEventListener('click',e=>{if(e.target===root||e.target.closest('[data-close]'))closeModal()});document.addEventListener('keydown',escapeModal);setTimeout(()=>root.querySelector('input:not([type=file]),button')?.focus(),40)}
-function closeModal(){let root=$('#modal-root');root.classList.remove('open');root.innerHTML='';document.removeEventListener('keydown',escapeModal);editingItem=null;editingOutfit=null;uploadData=''}function escapeModal(e){if(e.key==='Escape')closeModal()}
-function itemForm(item){editingItem=item?.id||null;uploadData=item?.image||'';let x=item||{};let upload=uploadData?`<img src="${uploadData}" alt="Clothing image preview">`:'';openModal(item?'Edit this piece':'Add a piece','Add the details you know. The rest can wait.',`<form id="item-form"><label class="upload-zone ${upload?'has-image':''}" id="upload-zone">${upload}<div class="upload-copy"><span class="upload-symbol">↥</span><strong>Add a photo</strong><span>Choose an image from your device · optional</span></div><input type="file" accept="image/*" id="item-image"></label><div class="field"><label for="item-name">Name <span style="color:var(--terra)">*</span></label><input id="item-name" name="name" placeholder="e.g. Linen button-down" value="${esc(x.name||'')}" required maxlength="70"></div><div class="form-grid"><div class="field"><label for="item-category">Category <span style="color:var(--terra)">*</span></label><select id="item-category" required>${['Tops','Bottoms','Dresses','Outerwear','Shoes','Accessories'].map(v=>`<option ${x.category===v?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label for="item-color">Color <span class="optional">optional</span></label><select id="item-color">${['','Black','White','Blue','Brown','Cream','Green','Gray','Olive','Rose','Red','Navy'].map(v=>`<option ${x.color===v?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label for="item-season">Season <span class="optional">optional</span></label><select id="item-season">${['','All seasons','Spring','Summer','Fall','Winter'].map(v=>`<option ${x.season===v?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label for="item-occasion">Usually for <span class="optional">optional</span></label><select id="item-occasion">${['','Work','Casual','Gathering','Interview','Worship','Date night','Travel','Other'].map(v=>`<option ${x.occasion===v?'selected':''}>${v}</option>`).join('')}</select></div></div><div class="field"><label for="item-formality">Formality <span class="optional">optional</span></label><select id="item-formality">${['','Casual','Smart casual','Smart','Formal'].map(v=>`<option ${x.formality===v?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label for="item-notes">Notes <span class="optional">optional</span></label><textarea id="item-notes" placeholder="Anything you want to remember...">${esc(x.notes||'')}</textarea></div><div class="modal-actions"><button type="button" class="button button-secondary" data-close>Cancel</button><button class="button button-primary" type="submit">${item?'Save changes':'Add to wardrobe'}</button></div></form>`,false);$('#item-image').addEventListener('change',e=>{let f=e.target.files[0];if(!f)return;if(!f.type.startsWith('image/')){toast('Choose an image file.');return}if(f.size>2500000){toast('Images need to be smaller than 2.5 MB.');e.target.value='';return}let rd=new FileReader();rd.onload=()=>{uploadData=rd.result;let z=$('#upload-zone');z.classList.add('has-image');z.querySelector('img')?.remove();let im=document.createElement('img');im.src=uploadData;im.alt='Image preview';z.prepend(im)};rd.readAsDataURL(f)});$('#item-form').addEventListener('submit',e=>{e.preventDefault();let prev=item&&getItem(item.id);let data={id:item?.id||`i${Date.now()}`,name:$('#item-name').value.trim(),category:$('#item-category').value,color:$('#item-color').value,season:$('#item-season').value||'All seasons',occasion:$('#item-occasion').value,formality:$('#item-formality').value,notes:$('#item-notes').value.trim(),image:uploadData,palette:prev?.palette||paletteFor($('#item-color').value),shape:shapeFor($('#item-category').value)};if(!data.name){toast('Give this piece a name first.');return}if(item){state.items=state.items.map(i=>i.id===item.id?{...i,...data}:i)}else state.items.unshift(data);save();closeModal();render();toast(item?'Changes saved':'Added to your wardrobe')})}
-function paletteFor(color){return ({White:'white',Black:'black',Blue:'blue',Brown:'brown',Cream:'cream',Green:'olive',Gray:'gray',Olive:'olive',Rose:'rose',Red:'rose',Navy:'blue'})[color]||'olive'}function shapeFor(cat){return ({Tops:'shirt',Bottoms:'pants',Dresses:'shirt',Outerwear:'coat',Shoes:'shoes',Accessories:'bag'})[cat]||'shirt'}
+function stopCamera(){if(cameraStream){cameraStream.getTracks().forEach(track=>track.stop());cameraStream=null}const video=$('#item-camera');if(video)video.srcObject=null;const panel=$('#camera-panel');if(panel){panel.hidden=true;panel.style.display='none'}}
+function closeModal(){stopCamera();let root=$('#modal-root');root.classList.remove('open');root.innerHTML='';document.removeEventListener('keydown',escapeModal);editingItem=null;editingOutfit=null;uploadData=''}function escapeModal(e){if(e.key==='Escape')closeModal()}
+function itemForm(item){
+  editingItem=item?.id||null;
+  uploadData=item?.image||'';
+  const x=item||{};
+  const occasionChoices=['Work','Casual','Gathering','Interview','Worship','Date night','Travel'];
+  const formalityChoices=['Casual','Business-casual','Professional','Black-tie','White-tie','Other'];
+  const selectedChoice=(value,choices)=>choices.includes(value)?value:value?'Other':'';
+  const customChoice=(value,choices)=>value&&value!=='Other'&&!choices.includes(value)?value:'';
+  const selectMarkup=(id,choices,value)=>'<select id="'+id+'"><option value="" '+(!value?'selected':'')+'>Select...</option>'+choices.map(v=>'<option value="'+esc(v)+'" '+(value===v?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select>';
+  const otherField=(id,label,value,choices,placeholder)=>'<div class="field" id="'+id+'-other-wrap" '+(value==='Other'?'':'hidden')+'><label for="'+id+'-other">'+label+'</label><input id="'+id+'-other" type="text" maxlength="50" value="'+esc(customChoice(value,choices))+'" placeholder="'+placeholder+'"></div>';
+  const occasionOptions=x.occasion&&!occasionChoices.includes(x.occasion)?[...occasionChoices,x.occasion]:occasionChoices;
+  const occasionValue=x.occasion||'';
+  const formalityValue=selectedChoice(x.formality,formalityChoices);
+  const upload=uploadData?'<img src="'+uploadData+'" alt="Clothing image preview">':'';
+  const html=[
+    '<form id="item-form">',
+    '<div class="photo-actions"><label class="button button-secondary" for="item-image">Upload a photo</label><input type="file" accept="image/*" id="item-image" hidden><button type="button" class="button button-secondary" id="camera-start">Take a picture</button></div>',
+    '<div class="photo-preview" id="photo-preview" '+(upload?'':'hidden')+'>'+upload+'</div>',
+    '<div class="camera-panel" id="camera-panel" hidden><video id="item-camera" autoplay playsinline aria-label="Camera preview"></video><div class="camera-actions"><button type="button" class="button button-primary" id="camera-capture">Take photo</button><button type="button" class="button button-secondary" id="camera-cancel">Cancel camera</button></div></div>',
+    '<div class="field"><label for="item-name">Item <span style="color:var(--terra)">*</span></label><input id="item-name" name="name" placeholder="e.g. Linen button-down" value="'+esc(x.name||'')+'" required maxlength="70"></div>',
+    '<div class="form-grid">',
+    '<div class="field"><label for="item-category">Category <span style="color:var(--terra)">*</span></label><select id="item-category" required>'+['Tops','Bottoms','Dresses','Outerwear','Shoes','Accessories'].map(v=>'<option '+(x.category===v?'selected':'')+'>'+v+'</option>').join('')+'</select></div>',
+    '<div class="field"><label for="item-color">Color <span class="optional">optional</span></label><input id="item-color" type="text" maxlength="50" value="'+esc(x.color||'')+'" placeholder="e.g. Navy, charcoal, or teal"></div>',
+    '<div class="field"><label for="item-season">Season <span class="optional">optional</span></label><select id="item-season">'+['','All seasons','Spring','Summer','Fall','Winter'].map(v=>'<option '+(x.season===v?'selected':'')+'>'+v+'</option>').join('')+'</select></div>',
+    '<div class="field"><label for="item-occasion">Usually for <span class="optional">optional</span></label>'+selectMarkup('item-occasion',occasionOptions,occasionValue)+'</div>',
+    '</div>',
+    '<div class="field"><label for="item-formality">Formality <span class="optional">optional</span></label>'+selectMarkup('item-formality',formalityChoices,formalityValue)+otherField('item-formality','Your formality',x.formality,formalityChoices,'Enter a formality')+'</div>',
+    '<div class="field"><label for="item-notes">Notes <span class="optional">optional</span></label><textarea id="item-notes" placeholder="Anything you want to remember...">'+esc(x.notes||'')+'</textarea></div>',
+    '<div class="modal-actions"><button type="button" class="button button-secondary" data-close>Cancel</button><button class="button button-primary" type="submit">'+(item?'Save changes':'Add to wardrobe')+'</button></div>',
+    '</form>'
+  ].join('');
+  openModal(item?'Edit this piece':'Add a piece','Add the details you know. The rest can wait.',html,false);
+  const syncOther=(id)=>{
+    const select=$('#'+id);
+    const input=$('#'+id+'-other');
+    const wrap=$('#'+id+'-other-wrap');
+    const show=select.value==='Other';
+    wrap.hidden=!show;
+    wrap.style.display=show?'':'none';
+    input.required=show;
+  };
+  ['item-formality'].forEach(id=>{
+    $('#'+id).addEventListener('change',()=>syncOther(id));
+    syncOther(id);
+  });
+  $('#camera-start').addEventListener('click',async()=>{
+    if(!navigator.mediaDevices?.getUserMedia){toast('Camera access is unavailable. Upload a photo instead.');return}
+    try{
+      cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+      const video=$('#item-camera');
+      const panel=$('#camera-panel');
+      video.srcObject=cameraStream;
+      panel.hidden=false;
+      panel.style.display='block';
+      await video.play();
+    }catch(error){
+      stopCamera();
+      toast(error.name==='NotAllowedError'?'Allow camera access in your browser to take a picture.':'Could not start the camera. Upload a photo instead.');
+    }
+  });
+  $('#camera-cancel').addEventListener('click',stopCamera);
+  $('#camera-capture').addEventListener('click',()=>{
+    const video=$('#item-camera');
+    if(!video.videoWidth||!video.videoHeight){toast('The camera is not ready yet. Try again.');return}
+    const scale=Math.min(1,1600/Math.max(video.videoWidth,video.videoHeight));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.round(video.videoWidth*scale);
+    canvas.height=Math.round(video.videoHeight*scale);
+    canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+    canvas.toBlob(blob=>{
+      if(!blob){toast('Could not capture the photo. Try again.');return}
+      if(blob.size>2500000){toast('The photo is too large. Try again or upload a smaller image.');return}
+      const reader=new FileReader();
+      reader.onload=()=>{
+        uploadData=reader.result;
+        const preview=$('#photo-preview');
+        preview.hidden=false;
+        preview.style.display='block';
+        preview.innerHTML='';
+        const image=document.createElement('img');
+        image.src=uploadData;
+        image.alt='Clothing image preview';
+        preview.append(image);
+        stopCamera();
+      };
+      reader.readAsDataURL(blob);
+    },'image/jpeg',0.82);
+  });
+  $('#item-image').addEventListener('change',e=>{
+    let f=e.target.files[0];
+    if(!f)return;
+    if(!f.type.startsWith('image/')){toast('Choose an image file.');return}
+    if(f.size>2500000){toast('Images need to be smaller than 2.5 MB.');e.target.value='';return}
+    let rd=new FileReader();
+    rd.onload=()=>{
+      stopCamera();
+      uploadData=rd.result;
+      let preview=$('#photo-preview');
+      preview.hidden=false;
+      preview.style.display='block';
+      preview.innerHTML='';
+      let im=document.createElement('img');
+      im.src=uploadData;
+      im.alt='Image preview';
+      preview.append(im);
+    };
+    rd.readAsDataURL(f);
+  });
+  $('#item-form').addEventListener('submit',e=>{
+    e.preventDefault();
+    let prev=item&&getItem(item.id);
+    const readChoice=id=>{
+      const select=$('#'+id);
+      return select.value==='Other'?$('#'+id+'-other').value.trim():select.value;
+    };
+    const color=$('#item-color').value.trim();
+    const occasion=$('#item-occasion').value;
+    const formality=readChoice('item-formality');
+    let data={id:item?.id||'i'+Date.now(),name:$('#item-name').value.trim(),category:$('#item-category').value,color,season:$('#item-season').value||'All seasons',occasion,formality,notes:$('#item-notes').value.trim(),image:uploadData,palette:paletteFor(color),shape:shapeFor($('#item-category').value)};
+    if(!data.name){toast('Give this piece a name first.');return}
+    if(item){state.items=state.items.map(i=>i.id===item.id?{...i,...data}:i)}else state.items.unshift(data);
+    save();
+    closeModal();
+    render();
+    toast(item?'Changes saved':'Added to your wardrobe');
+  });
+}
+function paletteFor(color){const value=(color||'').trim().toLowerCase();const known={white:'white',black:'black',blue:'blue',brown:'brown',cream:'cream',beige:'cream',green:'olive',gray:'gray',grey:'gray',olive:'olive',rose:'rose',pink:'pink',red:'rose',navy:'blue',yellow:'yellow',purple:'purple'};if(known[value])return known[value];if(/blue|navy|denim|teal|cyan/.test(value))return'blue';if(/yellow|gold|mustard/.test(value))return'yellow';if(/purple|violet|lavender/.test(value))return'purple';if(/pink|rose|blush/.test(value))return'pink';if(/brown|tan|camel|khaki/.test(value))return'brown';if(/black|charcoal/.test(value))return'black';if(/white|ivory|off.white/.test(value))return'white';if(/gray|grey|silver/.test(value))return'gray';if(/green|sage|mint/.test(value))return'olive';return'olive'}
+function shapeFor(cat){return ({Tops:'shirt',Bottoms:'pants',Dresses:'shirt',Outerwear:'coat',Shoes:'shoes',Accessories:'bag'})[cat]||'shirt'}
 function openItem(id){let i=getItem(id);if(!i)return;let matches=state.outfits.filter(o=>o.items.includes(i.id));openModal(esc(i.name),esc(i.category),`<div class="detail-layout"><div class="detail-image" style="background-image:url('${photo(i)}')" role="img" aria-label="${esc(i.name)}"></div><div class="detail-info"><h3>${esc(i.name)}</h3><div class="detail-tags">${[i.category,i.color,i.season,i.occasion].filter(Boolean).map(v=>`<span>${esc(v)}</span>`).join('')}</div><div class="detail-fields">${[['Category',i.category],['Color',i.color],['Season',i.season],['Formality',i.formality],['In outfits',matches.length]].filter(x=>x[1]).map(([a,b])=>`<div class="detail-field"><span>${a}</span><strong>${esc(b)}</strong></div>`).join('')}</div>${i.notes?`<p>${esc(i.notes)}</p>`:''}<p>${matches.length?`Part of ${matches.map(o=>esc(o.name)).join(', ')}.`:'No saved outfits with this piece yet.'}</p></div></div><div class="modal-actions"><button class="button button-danger" id="delete-item">Remove piece</button><button class="button button-secondary" data-action="style-item" data-id="${esc(i.id)}">Build an outfit</button><button class="button button-primary" id="edit-item">Edit piece</button></div>`,true);$('#edit-item').onclick=()=>itemForm(getItem(id));$('#delete-item').onclick=()=>confirmDeleteItem(id);$('#modal-root [data-action="style-item"]').onclick=()=>outfitForm(null,id)}
 function confirmDeleteItem(id){let i=getItem(id);if(!i)return;openModal('Remove this piece?','This will remove it from your wardrobe.',`<p style="font-size:12px;line-height:1.6;color:#73756c">“${esc(i.name)}” will also be removed from ${state.outfits.filter(o=>o.items.includes(id)).length?`any saved outfits that include it`:'your wardrobe'}. This can’t be undone.</p><div class="modal-actions"><button class="button button-secondary" data-close>Keep piece</button><button class="button button-danger" id="confirm-delete-item">Remove piece</button></div>`);$('#confirm-delete-item').onclick=()=>{state.items=state.items.filter(x=>x.id!==id);state.outfits=state.outfits.map(o=>({...o,items:o.items.filter(i=>i!==id)}));save();closeModal();render();toast('Piece removed from your wardrobe')}}
 function outfitForm(outfit,preselect){editingOutfit=outfit?.id||null;selectedItemIds=outfit?[...outfit.items]:preselect?[preselect]:[];let o=outfit||{};openModal(outfit?'Edit your outfit':'Create an outfit','Pick a few pieces you own. You can add a date whenever you like.',`<form id="outfit-form"><div class="field"><label for="outfit-name">Outfit name <span style="color:var(--terra)">*</span></label><input id="outfit-name" placeholder="e.g. A softer kind of smart" value="${esc(o.name||'')}" required maxlength="70"></div><p class="selected-count" id="selected-count"></p><div class="item-select-grid" id="item-select-grid">${state.items.map(i=>`<button type="button" class="select-item ${selectedItemIds.includes(i.id)?'selected':''}" data-select-item="${esc(i.id)}"><span class="select-check">✓</span><img src="${photo(i)}" alt=""><span>${esc(i.name)}</span></button>`).join('')}</div><div class="form-grid" style="margin-top:15px"><div class="field"><label for="outfit-occasion">Occasion <span class="optional">optional</span></label><select id="outfit-occasion">${['','Work','Casual','Gathering','Interview','Worship','Date night','Travel','Other'].map(v=>`<option ${o.occasion===v?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label for="outfit-date">Date <span class="optional">optional</span></label><input id="outfit-date" type="date" value="${esc(o.date||'')}"></div></div><div class="field"><label for="outfit-notes">Notes <span class="optional">optional</span></label><textarea id="outfit-notes" placeholder="Any little details to remember...">${esc(o.notes||'')}</textarea></div><div class="modal-actions"><button type="button" class="button button-secondary" data-close>Cancel</button><button class="button button-primary" type="submit" ${state.items.length<2?'disabled':''}>${outfit?'Save changes':'Save outfit'}</button></div></form>`,true);if(state.items.length<2){$('#item-select-grid').innerHTML=empty('Add one more piece','An outfit needs at least two pieces.','add-item');$('#item-select-grid').querySelector('[data-action="add-item"]')?.addEventListener('click',()=>itemForm())}function updateSelected(){let n=selectedItemIds.length;$('#selected-count').textContent=`${n} ${n===1?'piece':'pieces'} selected · choose at least 2`;$('#outfit-form button[type=submit]').disabled=n<2}updateSelected();$('#item-select-grid').addEventListener('click',e=>{let b=e.target.closest('[data-select-item]');if(!b)return;let id=b.dataset.selectItem;if(selectedItemIds.includes(id))selectedItemIds=selectedItemIds.filter(v=>v!==id);else selectedItemIds.push(id);b.classList.toggle('selected',selectedItemIds.includes(id));updateSelected()});$('#outfit-form').addEventListener('submit',e=>{e.preventDefault();let name=$('#outfit-name').value.trim();if(!name)return;if(selectedItemIds.length<2){toast('Choose at least two pieces.');return}let data={id:outfit?.id||`o${Date.now()}`,name,items:[...new Set(selectedItemIds)],occasion:$('#outfit-occasion').value,date:$('#outfit-date').value,notes:$('#outfit-notes').value.trim(),created:outfit?.created||Date.now()};if(outfit)state.outfits=state.outfits.map(x=>x.id===outfit.id?data:x);else state.outfits.unshift(data);save();closeModal();render();toast(outfit?'Outfit updated':'Outfit saved')})}
