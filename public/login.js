@@ -44,11 +44,14 @@
     }
 
     try {
+      const payload = Object.fromEntries(new FormData(form).entries());
+      if (typeof payload.email === 'string') payload.email = payload.email.trim();
+      if (typeof payload.name === 'string') payload.name = payload.name.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 80);
       const response = await fetch(form.action, {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify(Object.fromEntries(new FormData(form).entries())),
+        body: JSON.stringify(payload),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.error || data.code) {
