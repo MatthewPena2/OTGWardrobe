@@ -16,7 +16,7 @@ export default async function Home() {
           <button className="nav-link active" data-page="today"><span className="nav-icon">⌂</span><span>Today</span></button>
           <button className="nav-link" data-page="wardrobe"><span className="nav-icon">▧</span><span>My Wardrobe</span><span className="nav-count" id="wardrobe-count">0</span></button>
           <button className="nav-link" data-page="outfits"><span className="nav-icon">◈</span><span>Outfits</span><span className="nav-count" id="outfit-count">0</span></button>
-          <button className="nav-link" data-page="plan"><span className="nav-icon">▦</span><span>Plan</span></button>
+          <button className="nav-link" data-page="online-search"><span className="nav-icon">⌕</span><span>Online search</span></button>
         </nav>
         <div className="sidebar-bottom"><div className="sidebar-note"><span className="note-spark">✳</span><p>Good style starts with loving what you already own.</p></div><button className="profile-button" id="profile-button"><span className="avatar" id="avatar">A</span><span className="profile-copy"><strong id="profile-name">{session.user.name}</strong><small>My account</small></span><span className="profile-menu">···</span></button></div>
       </aside>
@@ -26,7 +26,7 @@ export default async function Home() {
           <section className="page active-page" id="page-today"></section>
           <section className="page" id="page-wardrobe"></section>
           <section className="page" id="page-outfits"></section>
-          <section className="page" id="page-plan"></section>
+          <section className="page" id="page-online-search"></section>
         </div>
       </main>
     </div>
