@@ -10,23 +10,18 @@ export default async function Home() {
   return <>
     <div className="app-shell" data-user-id={session.user.id} data-user-name={session.user.name} data-user-email={session.user.email}>
       <aside className="sidebar" id="sidebar">
-        <a className="brand" href="#today" aria-label="OTGWardrobe home"><span className="brand-mark">o.</span><span className="brand-name">OTG<span>Wardrobe</span></span></a>
+        <a className="brand" href="#wardrobe" aria-label="OTGWardrobe home"><span className="brand-mark">o.</span><span className="brand-name">OTG<span>Wardrobe</span></span></a>
         <p className="nav-caption">YOUR SPACE</p>
         <nav className="primary-nav" aria-label="Main navigation">
-          <button className="nav-link active" data-page="today"><span className="nav-icon">⌂</span><span>Today</span></button>
-          <button className="nav-link" data-page="wardrobe"><span className="nav-icon">▧</span><span>My Wardrobe</span><span className="nav-count" id="wardrobe-count">0</span></button>
-          <button className="nav-link" data-page="outfits"><span className="nav-icon">◈</span><span>Outfits</span><span className="nav-count" id="outfit-count">0</span></button>
-          <button className="nav-link" data-page="online-search"><span className="nav-icon">⌕</span><span>Online search</span></button>
+          <button className="nav-link active" data-page="wardrobe"><span className="nav-icon">▧</span><span>My Wardrobe</span><span className="nav-count" id="wardrobe-count">0</span></button>
         </nav>
-        <div className="sidebar-bottom"><div className="sidebar-note"><span className="note-spark">✳</span><p>Good style starts with loving what you already own.</p></div><button className="profile-button" id="profile-button"><span className="avatar" id="avatar">A</span><span className="profile-copy"><strong id="profile-name">{session.user.name}</strong><small>My account</small></span><span className="profile-menu">···</span></button></div>
+        <div className="sidebar-tools"><p>STYLE TOOLS</p><button type="button" data-action="start-online-search"><span>⌕</span><span>Online search</span><b>↗</b></button><button type="button" data-action="quick-outfit-lookup"><span>✳</span><span>Online Outfit Search</span><b>↗</b></button></div>
+        <div className="sidebar-bottom"><div className="sidebar-note"><span className="note-spark">✳</span><p>Good style starts with loving what you already own.</p></div></div>
       </aside>
       <main className="main-content">
-        <header className="topbar"><button className="mobile-menu" id="mobile-menu" aria-label="Open navigation">☰</button><div className="breadcrumbs"><span>MY SPACE</span><span className="crumb-separator">/</span><strong id="current-section">Today</strong></div><div className="topbar-actions"><span className="date-display" id="date-display"></span><button className="icon-button" id="help-button" aria-label="Help">?</button><span className="avatar small-avatar">A</span></div></header>
+        <header className="topbar"><button className="mobile-menu" id="mobile-menu" aria-label="Open navigation">☰</button><div className="breadcrumbs"><span>MY SPACE</span><span className="crumb-separator">/</span><strong id="current-section">My Wardrobe</strong></div><div className="topbar-actions"><span className="date-display" id="date-display"></span><button className="tutorial-button" id="help-button" aria-label="Open tutorial">Tutorial</button><button className="topbar-profile-button" id="profile-button" aria-label="Open account"><span className="avatar small-avatar" id="avatar">A</span></button></div></header>
         <div className="page-wrap">
-          <section className="page active-page" id="page-today"></section>
-          <section className="page" id="page-wardrobe"></section>
-          <section className="page" id="page-outfits"></section>
-          <section className="page" id="page-online-search"></section>
+          <section className="page active-page" id="page-wardrobe"></section>
         </div>
       </main>
     </div>

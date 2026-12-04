@@ -23,7 +23,20 @@ const compatibleCategories = {
   'Intimates & Hosiery': ['Tops', 'Bottoms', 'Layering Garments', 'Footwear & Accessories'],
   'Footwear & Accessories': ['Tops', 'Layering Garments', 'Bottoms', 'One-Pieces', 'Outerwear'],
 };
-const formalities = ['Casual', 'Business-casual', 'Professional', 'Black-tie', 'White-tie'];
+const formalityByType = {
+  'Polo shirts': 'Business-casual',
+  'Button-down dress shirts': 'Business-casual',
+  Sweaters: 'Business-casual',
+  Cardigans: 'Business-casual',
+  Vests: 'Business-casual',
+  Chinos: 'Business-casual',
+  'Trousers/slacks': 'Business-casual',
+  Blazers: 'Business-casual',
+  Suits: 'Professional',
+};
+function inferFormality(itemType) {
+  return formalityByType[itemType] || 'Casual';
+}
 const excludedTypes = { mens: { Tops: ['Blouses', 'Camisoles'], Bottoms: ['Leggings', 'Skirts'], 'One-Pieces': ['Dresses', 'Jumpsuits', 'Rompers'], 'Intimates & Hosiery': ['Bras', 'Tights'] }, womens: {}, childrens: { Tops: ['Camisoles'], Bottoms: ['Chinos', 'Trousers/slacks', 'Cargo pants'], 'One-Pieces': ['Suits', 'Coveralls'], 'Intimates & Hosiery': ['Bras'] } };
 const audienceTerms = { mens: "men's mens man", womens: "women's womens woman", childrens: 'kids children boys girls' };
 const retailStores = ['Old Navy', 'JCPenney', 'Target', 'Walmart', 'Amazon', 'Macy\'s', 'Nordstrom', 'Kohl\'s', 'Gap', 'H&M', 'Zara', 'Uniqlo'];
@@ -101,7 +114,7 @@ function readPrice(product) {
 function safeProduct(product, budget) {
   const price = readPrice(product);
   const link = safeHttpsUrl(product.product_link || product.link);
-  if (!link || price === null || !Number.isFinite(price) || price > budget) return null;
+  if (!link || (price !== null && (!Number.isFinite(price) || price < 0)) || (budget !== null && (price === null || price > budget))) return null;
   return {
     title: cleanText(product.title, 180),
     price,
@@ -164,32 +177,34 @@ export async function POST(request) {
     }
     const input = JSON.parse(body);
     const itemId = typeof input?.itemId === 'string' && /^[\w-]{1,80}$/.test(input.itemId) ? input.itemId : '';
+    if (input?.itemId !== undefined && !itemId) return Response.json({ error: 'That wardrobe item could not be found.' }, { status: 400 });
     const itemType = cleanText(input?.itemType, 50);
     const color = cleanText(input?.color, 40);
-    const formality = cleanText(input?.formality, 40);
     const store = cleanText(input?.store, 40);
-    const budget = Number(input?.budget);
-    if (!itemId || !itemType || !color || !formalities.includes(formality) || (store && !retailStores.includes(store)) || !Number.isInteger(budget) || budget < 1 || budget > 10_000) {
-      return Response.json({ error: 'Choose a clothing item and enter a color, formality, and budget from $1 to $10,000.' }, { status: 400 });
+    const formality = inferFormality(itemType);
+    const hasBudget = input?.budget !== undefined && input.budget !== null && input.budget !== '';
+    const budget = hasBudget ? Number(input.budget) : null;
+    if (!itemType || (color && color.length > 40) || (store && !retailStores.includes(store)) || (hasBudget && (!Number.isInteger(budget) || budget < 1 || budget > 10_000))) {
+      return Response.json({ error: 'Choose a clothing item. Color and budget are optional; a set budget must be from $1 to $10,000.' }, { status: 400 });
     }
 
     const wardrobe = await mongoDb.collection('wardrobeData').findOne(
       { _id: session.user.id },
       { projection: { items: 1, audience: 1 } },
     );
-    const item = wardrobe?.items?.find((entry) => entry.id === itemId);
-    if (!item || !categories.includes(item.category)) {
+    const item = itemId ? wardrobe?.items?.find((entry) => entry.id === itemId) : null;
+    if (itemId && (!item || !categories.includes(item.category))) {
       return Response.json({ error: 'That wardrobe item could not be found.' }, { status: 404 });
     }
 
     const audience = ['mens', 'womens', 'childrens'].includes(wardrobe?.audience) ? wardrobe.audience : 'mens';
-    if (item.audience && item.audience !== audience) {
+    if (item?.audience && item.audience !== audience) {
       return Response.json({ error: 'That item is outside the selected wardrobe audience.' }, { status: 400 });
     }
-    const targetCategories = compatibleCategories[item.category].filter((category) => itemTypes[category].some((type) => !(excludedTypes[audience][category] || []).includes(type)));
+    const targetCategories = (item ? compatibleCategories[item.category] : categories).filter((category) => itemTypes[category].some((type) => !(excludedTypes[audience][category] || []).includes(type)));
     const typeIsAllowed = targetCategories.some((category) => itemTypes[category].includes(itemType) && !(excludedTypes[audience][category] || []).includes(itemType));
     if (!typeIsAllowed) return Response.json({ error: 'Choose a clothing type compatible with this item and audience.' }, { status: 400 });
-    const query = `${store ? `${store} ` : ''}${audienceTerms[audience]} ${itemType} ${color} ${formality} clothing to coordinate with ${cleanText(item.color, 50)} ${cleanText(item.itemType || item.category, 70)}`;
+    const query = `${store ? `${store} ` : ''}${audienceTerms[audience]} ${itemType} ${color} ${formality} clothing${item ? ` to coordinate with ${cleanText(item.color, 50)} ${cleanText(item.itemType || item.category, 70)}` : ''}`;
     const apiKey = process.env.SERPAPI_API_KEY;
     if (!apiKey) {
       return Response.json({
@@ -205,7 +220,7 @@ export async function POST(request) {
     endpoint.searchParams.set('gl', 'us');
     endpoint.searchParams.set('hl', 'en');
     endpoint.searchParams.set('safe', 'active');
-    endpoint.searchParams.set('max_price', String(budget));
+    if (budget !== null) endpoint.searchParams.set('max_price', String(budget));
     endpoint.searchParams.set('sort_by', '1');
 
     const response = await fetch(endpoint, { signal: AbortSignal.timeout(20_000), cache: 'no-store' });
@@ -225,7 +240,7 @@ export async function POST(request) {
       }).filter((product) => product?.title && (!store || normalizeMerchant(product.source).includes(normalizeMerchant(store)))).slice(0, 16)
       : [];
 
-    return Response.json({ query, targetCategories, itemType, store, products });
+    return Response.json({ query, targetCategories, itemType, store, color, formality, budget, products });
   } catch (error) {
     if (error instanceof SyntaxError) return Response.json({ error: 'Invalid JSON.' }, { status: 400 });
     return Response.json({ error: 'Could not search for products right now.' }, { status: 500 });
