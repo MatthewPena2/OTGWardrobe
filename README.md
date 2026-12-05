@@ -13,7 +13,7 @@ pnpm install
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Better Auth creates its MongoDB collections and indexes as needed; no SQL migrations are required.
+Open https://otg-wardrobe.vercel.app/login. Better Auth creates its MongoDB collections and indexes as needed; no SQL migrations are required.
 
 ## Authentication in this version
 
